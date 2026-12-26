@@ -1,0 +1,22 @@
+/// Customer market segments (Government, Midmarket, Channel Partners, Enterprise, Small Business).
+table dim_segment
+
+	column segment_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: segment_key
+
+	column segment_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: segment_name
+
+	partition dim_segment = entity
+		mode: directLake
+		source
+			entityName: dim_segment
+			schemaName: gold
+			expressionSource: 'DirectLake - lh_financials'
+

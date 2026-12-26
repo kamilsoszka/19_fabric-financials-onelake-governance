@@ -1,0 +1,112 @@
+/// Centralized KPI repository (19 governed DAX measures across 4 folders).
+table gold_measures
+
+	/// Total net revenue after discounts (Gross Sales - Discounts).
+	measure 'Net Sales' = SUM(fact_financials[net_sales])
+		formatString: $#,##0
+		displayFolder: 01_Core_Financials
+
+	/// Total revenue before applying customer discounts.
+	measure 'Gross Sales' = SUM(fact_financials[gross_sales])
+		formatString: $#,##0
+		displayFolder: 01_Core_Financials
+
+	/// Total discount value granted to customers.
+	measure Discounts = SUM(fact_financials[discounts])
+		formatString: $#,##0
+		displayFolder: 01_Core_Financials
+
+	/// Effective discount rate (Discounts / Gross Sales).
+	measure 'Discount %' = DIVIDE([Discounts], [Gross Sales])
+		formatString: 0.00%
+		displayFolder: 01_Core_Financials
+
+	/// Total Cost of Goods Sold.
+	measure COGS = SUM(fact_financials[cogs])
+		formatString: $#,##0
+		displayFolder: 01_Core_Financials
+
+	/// Operating profit (Net Sales - COGS).
+	measure Profit = SUM(fact_financials[profit])
+		formatString: $#,##0
+		displayFolder: 01_Core_Financials
+
+	/// Operating profit margin percentage (Profit / Net Sales).
+	measure 'Profit Margin %' = DIVIDE([Profit], [Net Sales])
+		formatString: 0.00%
+		displayFolder: 01_Core_Financials
+
+	/// Total units sold across transactions.
+	measure 'Units Sold' = SUM(fact_financials[units_sold])
+		formatString: #,##0
+		displayFolder: 01_Core_Financials
+
+	/// Number of deal-month records.
+	measure Deals = COUNTROWS(fact_financials)
+		formatString: #,##0
+		displayFolder: 01_Core_Financials
+
+	/// Realized Average Selling Price per unit (Net Sales / Units Sold).
+	measure 'Avg Selling Price' = DIVIDE([Net Sales], [Units Sold])
+		formatString: $#,##0.00
+		displayFolder: 02_Unit_Economics
+
+	/// Average Cost of Goods Sold per unit.
+	measure 'COGS per Unit' = DIVIDE([COGS], [Units Sold])
+		formatString: $#,##0.00
+		displayFolder: 02_Unit_Economics
+
+	/// Average operating profit generated per unit sold.
+	measure 'Profit per Unit' = DIVIDE([Profit], [Units Sold])
+		formatString: $#,##0.00
+		displayFolder: 02_Unit_Economics
+
+	/// Average Net Sales per deal record.
+	measure 'Avg Deal Size' = DIVIDE([Net Sales], [Deals])
+		formatString: $#,##0
+		displayFolder: 02_Unit_Economics
+
+	/// Count of deal records generating negative profit.
+	measure 'Loss-Making Deals' = CALCULATE(COUNTROWS(fact_financials), fact_financials[is_loss_making] = 1)
+		formatString: #,##0
+		displayFolder: 03_Discount_&_Loss_Risk
+
+	/// Total negative profit sum from loss-making deals.
+	measure 'Loss Exposure' = CALCULATE([Profit], fact_financials[is_loss_making] = 1)
+		formatString: $#,##0
+		displayFolder: 03_Discount_&_Loss_Risk
+
+	/// Net Sales in the same period of the prior year.
+	measure 'Net Sales PY' = CALCULATE([Net Sales], SAMEPERIODLASTYEAR(dim_date[date]))
+		formatString: $#,##0
+		displayFolder: 04_Time_Intelligence
+
+	/// Year-over-Year Net Sales growth rate. Note: 2013 data starts in September.
+	measure 'Net Sales YoY %' = DIVIDE([Net Sales] - [Net Sales PY], [Net Sales PY])
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 04_Time_Intelligence
+
+	/// Net Sales in the previous month.
+	measure 'Net Sales PM' = CALCULATE([Net Sales], DATEADD(dim_date[date], -1, MONTH))
+		formatString: $#,##0
+		displayFolder: 04_Time_Intelligence
+
+	/// Month-over-Month Net Sales growth rate.
+	measure 'Net Sales MoM %' = DIVIDE([Net Sales] - [Net Sales PM], [Net Sales PM])
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 04_Time_Intelligence
+
+	column _measure_anchor
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: _measure_anchor
+
+	partition gold_measures = entity
+		mode: directLake
+		source
+			entityName: measures_anchor
+			schemaName: gold
+			expressionSource: 'DirectLake - lh_financials'
+

@@ -1,0 +1,5 @@
+role RLS_Government_Only
+	modelPermission: read
+
+	tablePermission dim_segment = 'dim_segment'[segment_name] = "Government"
+

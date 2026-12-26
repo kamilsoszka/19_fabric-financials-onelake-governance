@@ -1,0 +1,29 @@
+/// Operating markets grouped into EMEA and North America regions.
+table dim_geography
+
+	column geography_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: geography_key
+
+	column country_name
+		dataType: string
+		dataCategory: Country
+		summarizeBy: none
+		sourceColumn: country_name
+
+	column region
+		dataType: string
+		dataCategory: Continent
+		summarizeBy: none
+		sourceColumn: region
+
+	partition dim_geography = entity
+		mode: directLake
+		source
+			entityName: dim_geography
+			schemaName: gold
+			expressionSource: 'DirectLake - lh_financials'
+

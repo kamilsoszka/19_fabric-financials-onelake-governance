@@ -1,0 +1,5 @@
+role RLS_NorthAmerica
+	modelPermission: read
+
+	tablePermission dim_geography = 'dim_geography'[region] = "North America"
+

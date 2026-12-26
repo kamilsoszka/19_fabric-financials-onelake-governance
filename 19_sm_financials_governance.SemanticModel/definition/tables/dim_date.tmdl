@@ -1,0 +1,73 @@
+/// Continuous corporate calendar (2013-09-01 to 2014-12-31). Note: 2013 covers Sep-Dec only.
+table dim_date
+	dataCategory: Time
+
+	column date_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column date
+		dataType: dateTime
+		isKey
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: date
+
+	column year
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: year
+
+	column quarter
+		dataType: string
+		summarizeBy: none
+		sourceColumn: quarter
+		sortByColumn: quarter_number
+
+	column quarter_number
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: quarter_number
+
+	column month_number
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: month_number
+
+	column month_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: month_name
+		sortByColumn: month_number
+
+	column month_short
+		dataType: string
+		summarizeBy: none
+		sourceColumn: month_short
+		sortByColumn: month_number
+
+	column year_month
+		dataType: string
+		summarizeBy: none
+		sourceColumn: year_month
+
+	column is_complete_year
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_complete_year
+
+	partition dim_date = entity
+		mode: directLake
+		source
+			entityName: dim_date
+			schemaName: gold
+			expressionSource: 'DirectLake - lh_financials'
+

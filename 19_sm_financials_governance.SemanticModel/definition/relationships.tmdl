@@ -1,0 +1,20 @@
+relationship rel_fact_date
+	fromColumn: fact_financials.date_key
+	toColumn: dim_date.date_key
+
+relationship rel_fact_segment
+	fromColumn: fact_financials.segment_key
+	toColumn: dim_segment.segment_key
+
+relationship rel_fact_geography
+	fromColumn: fact_financials.geography_key
+	toColumn: dim_geography.geography_key
+
+relationship rel_fact_product
+	fromColumn: fact_financials.product_key
+	toColumn: dim_product.product_key
+
+relationship rel_fact_discount
+	fromColumn: fact_financials.discount_key
+	toColumn: dim_discount.discount_key
+

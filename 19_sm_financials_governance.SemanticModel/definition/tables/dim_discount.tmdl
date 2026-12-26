@@ -1,0 +1,30 @@
+/// Discount tier dimension ordered from None to High.
+table dim_discount
+
+	column discount_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: discount_key
+
+	column discount_band
+		dataType: string
+		summarizeBy: none
+		sourceColumn: discount_band
+		sortByColumn: discount_tier_order
+
+	column discount_tier_order
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: discount_tier_order
+
+	partition dim_discount = entity
+		mode: directLake
+		source
+			entityName: dim_discount
+			schemaName: gold
+			expressionSource: 'DirectLake - lh_financials'
+

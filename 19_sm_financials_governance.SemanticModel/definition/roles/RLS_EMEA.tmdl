@@ -1,0 +1,5 @@
+role RLS_EMEA
+	modelPermission: read
+
+	tablePermission dim_geography = 'dim_geography'[region] = "EMEA"
+

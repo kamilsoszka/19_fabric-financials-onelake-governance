@@ -1,0 +1,23 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+ref table dim_date
+ref table dim_segment
+ref table dim_geography
+ref table dim_product
+ref table dim_discount
+ref table fact_financials
+ref table gold_measures
+
+ref role RLS_EMEA
+ref role RLS_NorthAmerica
+ref role RLS_Government_Only
+

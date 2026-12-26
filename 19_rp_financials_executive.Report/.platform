@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "19_rp_financials_executive",
+    "description": "3-page Executive Financial Analytics Report (PBIR v2) over Direct Lake on OneLake."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "886fed6e-0aa5-819a-4a3e-decb23f795b1"
+  }
+}

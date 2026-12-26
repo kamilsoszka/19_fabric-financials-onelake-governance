@@ -1,0 +1,93 @@
+/// Monthly sales & P&L fact table (700 governed deal-month rows). Raw columns hidden to enforce DAX measures.
+table fact_financials
+
+	column date_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column segment_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: segment_key
+
+	column geography_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: geography_key
+
+	column product_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: product_key
+
+	column discount_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: discount_key
+
+	column units_sold
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: units_sold
+
+	column sale_price
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: sale_price
+
+	column gross_sales
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: gross_sales
+
+	column discounts
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: discounts
+
+	column net_sales
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: net_sales
+
+	column cogs
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: cogs
+
+	column profit
+		dataType: decimal
+		isHidden
+		summarizeBy: none
+		sourceColumn: profit
+
+	column is_loss_making
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: is_loss_making
+
+	partition fact_financials = entity
+		mode: directLake
+		source
+			entityName: fact_financials
+			schemaName: gold
+			expressionSource: 'DirectLake - lh_financials'
+
