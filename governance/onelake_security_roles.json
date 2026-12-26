@@ -1,0 +1,42 @@
+{
+  "workspace": "19_fabric-financials-onelake-governance",
+  "lakehouse": "lh_financials",
+  "sql_analytics_endpoint_access_mode": "UsersIdentity",
+  "default_reader_removed": true,
+  "onelake_security_roles": [
+    {
+      "name": "EMEARegionalReader",
+      "sql_synced_role": "ols_emearegionalreader",
+      "type": "Grant",
+      "permission": "Read",
+      "rls_rules": [
+        {
+          "table": "gold.dim_geography",
+          "predicate": "SELECT * FROM gold.dim_geography WHERE region = 'EMEA'"
+        }
+      ],
+      "cls_rules": []
+    },
+    {
+      "name": "CommercialNoCostReader",
+      "sql_synced_role": "ols_commercialnocostreader",
+      "type": "Grant",
+      "permission": "Read",
+      "rls_rules": [],
+      "cls_rules": [
+        {
+          "table": "gold.fact_financials",
+          "hidden_columns": ["cogs", "profit", "is_loss_making"]
+        },
+        {
+          "table": "gold.dim_product",
+          "hidden_columns": ["manufacturing_price"]
+        }
+      ]
+    }
+  ],
+  "semantic_model_rls_roles": {
+    "model": "19_sm_financials_governance",
+    "roles": ["RLS_EMEA", "RLS_NorthAmerica", "RLS_Government_Only"]
+  }
+}
