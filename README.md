@@ -108,3 +108,9 @@ Built programmatically via `nb_03_report_builder` using **PBIR v2** (`Promoted`)
 Every push to `main` triggers **GitHub Actions CI**:
 - `ruff check tests` & `ruff format --check tests`
 - `pytest -v` (validating Fabric items, OneLake security JSON policy, TMDL `discourageImplicitMeasures` + 3 RLS roles, PBIR 3-page structure, and notebook sources).
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
