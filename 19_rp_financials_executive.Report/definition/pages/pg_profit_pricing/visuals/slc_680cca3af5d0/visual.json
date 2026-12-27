@@ -1,16 +1,17 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.17.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
   "name": "slc_680cca3af5d0",
   "position": {
     "x": 1024,
     "y": 58,
     "z": 50,
-    "height": 58,
     "width": 240,
+    "height": 58,
     "tabOrder": 34
   },
   "visual": {
     "visualType": "slicer",
+    "drillFilterOtherVisuals": true,
     "query": {
       "queryState": {
         "Values": {
@@ -28,8 +29,8 @@
               },
               "queryRef": "dim_geography.country_name",
               "nativeQueryRef": "country_name",
-              "active": true,
-              "displayName": "Country"
+              "displayName": "Country",
+              "active": true
             }
           ]
         }
@@ -74,6 +75,13 @@
                       "Value": "'#475569'"
                     }
                   }
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "8.5D"
                 }
               }
             },
@@ -133,7 +141,6 @@
       "groupName": "sync_country",
       "fieldChanges": true,
       "filterChanges": true
-    },
-    "drillFilterOtherVisuals": true
+    }
   }
 }

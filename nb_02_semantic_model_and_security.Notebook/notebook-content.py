@@ -32,7 +32,7 @@ import sempy.fabric as fabric
 # ==============================================================================
 LAKEHOUSE_NAME = "lh_financials"
 SEMANTIC_MODEL_NAME = "19_sm_financials_governance"
-SEMANTIC_MODEL_DESC = "Direct Lake on OneLake Executive Financial Model with OneLake Security & TMDL RLS."
+SEMANTIC_MODEL_DESC = "Direct Lake on OneLake Executive Financial Model with OneLake Security, TMDL RLS & IBCS SVG."
 
 client = fabric.FabricRestClient()
 ws_id = fabric.get_workspace_id()
@@ -411,7 +411,7 @@ table fact_financials
 \t\t\texpressionSource: 'DirectLake - {LAKEHOUSE_NAME}'
 """
 
-gold_measures_tmdl = f"""/// Centralized KPI repository (19 governed DAX measures across 4 folders).
+gold_measures_tmdl = f"""/// Centralized KPI repository (28 governed DAX measures across 5 folders, including IBCS SVG).
 table gold_measures
 
 \t/// Total net revenue after discounts (Gross Sales - Discounts).
@@ -508,6 +508,203 @@ table gold_measures
 \tmeasure 'Net Sales MoM %' = DIVIDE([Net Sales] - [Net Sales PM], [Net Sales PM])
 \t\tformatString: +0.0%;-0.0%;0.0%
 \t\tdisplayFolder: 04_Time_Intelligence
+
+\t/// Month-over-Month Net Sales absolute variance (Net Sales - Net Sales PM).
+\tmeasure 'Net Sales MoM Delta' = ```
+\t\t\tVAR _ac = [Net Sales]
+\t\t\tVAR _pm = [Net Sales PM]
+\t\t\tRETURN
+\t\t\t\tIF(NOT ISBLANK(_ac) && NOT ISBLANK(_pm), _ac - _pm)
+\t\t```
+\t\tformatString: +$#,##0;-$#,##0;$0
+\t\tdisplayFolder: 04_Time_Intelligence
+
+\t/// Net Sales restricted to months that also have Prior Year data (apples-to-apples YoY).
+\tmeasure 'Net Sales AC Comparable' = ```
+\t\t\tSUMX(
+\t\t\t\tVALUES(dim_date[year_month]),
+\t\t\t\tVAR _py = [Net Sales PY]
+\t\t\t\tRETURN IF(NOT ISBLANK(_py) && _py <> 0, [Net Sales], BLANK())
+\t\t\t)
+\t\t```
+\t\tformatString: $#,##0
+\t\tdisplayFolder: 04_Time_Intelligence
+
+\t/// Comparable Year-over-Year Net Sales absolute variance.
+\tmeasure 'Net Sales Delta PY' = ```
+\t\t\tVAR _ac = [Net Sales AC Comparable]
+\t\t\tVAR _py = [Net Sales PY]
+\t\t\tRETURN
+\t\t\t\tIF(NOT ISBLANK(_ac) && NOT ISBLANK(_py), _ac - _py)
+\t\t```
+\t\tformatString: +$#,##0;-$#,##0;$0
+\t\tdisplayFolder: 04_Time_Intelligence
+
+\t/// Comparable Year-over-Year Net Sales relative variance %.
+\tmeasure 'Net Sales Delta PY %' = DIVIDE([Net Sales Delta PY], [Net Sales PY])
+\t\tformatString: +0.0%;-0.0%;0.0%
+\t\tdisplayFolder: 04_Time_Intelligence
+
+\t/// Shared CSS style block for IBCS SVG measures.
+\tmeasure 'IBCS SVG Style' = ```
+\t\t\t"<style><![CDATA[text{{font-family:'Segoe UI',sans-serif;font-size:10.5px;alignment-baseline:middle;}}]]></style>"
+\t\t```
+\t\tisHidden
+\t\tdisplayFolder: 05_IBCS_Visuals
+
+\t/// IBCS Matrix SVG column: overlaid AC (black) and PY (grey) bars with average line and rank sort key.
+\tmeasure 'IBCS AC vs PY SVG' = ```
+\t\t\tVAR _IsProd = ISINSCOPE(dim_product[product_name])
+\t\t\tVAR _IsSeg = ISINSCOPE(dim_segment[segment_name])
+\t\t\tVAR _AvgSeg = AVERAGEX(ALLSELECTED(dim_segment[segment_name]), [Net Sales AC Comparable])
+\t\t\tVAR _AvgProd = AVERAGEX(SUMMARIZE(ALLSELECTED(fact_financials), dim_segment[segment_name], dim_product[product_name]), [Net Sales AC Comparable])
+\t\t\tVAR _AvgRef = IF(_IsProd, _AvgProd, _AvgSeg)
+\t\t\tVAR _ValueAC = IF(_IsProd || _IsSeg, [Net Sales AC Comparable], _AvgSeg)
+\t\t\tVAR _ValuePY = IF(_IsProd || _IsSeg, [Net Sales PY], AVERAGEX(ALLSELECTED(dim_segment[segment_name]), [Net Sales PY]))
+\t\t\tVAR _FontWeight = IF(_IsProd || _IsSeg, "normal", "bold")
+\t\t\tVAR _MaxProd = MAXX(SUMMARIZE(ALLSELECTED(fact_financials), dim_segment[segment_name], dim_product[product_name]), MAX([Net Sales AC Comparable], [Net Sales PY]))
+\t\t\tVAR _MaxSeg = MAXX(ALLSELECTED(dim_segment[segment_name]), MAX([Net Sales AC Comparable], [Net Sales PY]))
+\t\t\tVAR _MaxVal = DIVIDE(IF(_IsProd, _MaxProd, _MaxSeg), 0.72)
+\t\t\tVAR _WAvg = FORMAT(DIVIDE(_AvgRef, _MaxVal), "0.0%", "en-US")
+\t\t\tVAR _WAC = FORMAT(DIVIDE(_ValueAC, _MaxVal), "0.0%", "en-US")
+\t\t\tVAR _WPY = FORMAT(DIVIDE(_ValuePY, _MaxVal), "0.0%", "en-US")
+\t\t\tVAR _LabelAC = FORMAT(DIVIDE(_ValueAC, 1000000), "#,0.0", "en-US") & "M"
+\t\t\tVAR _Rank = 100000 + IF(_IsProd, RANKX(ALLSELECTED(dim_product[product_name]), [Net Sales AC Comparable], , ASC), RANKX(ALLSELECTED(dim_segment[segment_name]), [Net Sales AC Comparable], , ASC))
+\t\t\tVAR _Svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 165 30' width='165' height='30'>"
+\t\t\t\t& "<!-- " & _Rank & " -->"
+\t\t\t\t& "<line x1='" & _WAvg & "' x2='" & _WAvg & "' y1='0%' y2='100%' stroke='#0F172A' stroke-width='1'/>"
+\t\t\t\t& "<rect y='4%' x='0%' width='" & _WPY & "' height='62%' fill='#CBD5E1'/>"
+\t\t\t\t& "<rect y='20%' x='0%' width='" & _WAC & "' height='62%' fill='#1E293B'/>"
+\t\t\t\t& "<text x='" & _WAC & "' dx='4' y='54%' font-weight='" & _FontWeight & "' fill='#0F172A'>" & _LabelAC & "</text>"
+\t\t\t\t& [IBCS SVG Style]
+\t\t\t\t& "</svg>"
+\t\t\tRETURN
+\t\t\t\tIF(ISBLANK(_ValueAC), BLANK(), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_Svg, "%", "%25"), "#", "%23"))
+\t\t```
+\t\tdataCategory: ImageUrl
+\t\tdisplayFolder: 05_IBCS_Visuals
+
+\t/// IBCS Matrix SVG column: diverging absolute YoY variance bars (green positive, red negative).
+\tmeasure 'IBCS Delta PY SVG' = ```
+\t\t\tVAR _IsProd = ISINSCOPE(dim_product[product_name])
+\t\t\tVAR _IsSeg = ISINSCOPE(dim_segment[segment_name])
+\t\t\tVAR _AvgSeg = AVERAGEX(ALLSELECTED(dim_segment[segment_name]), [Net Sales Delta PY])
+\t\t\tVAR _Value = IF(_IsProd || _IsSeg, [Net Sales Delta PY], _AvgSeg)
+\t\t\tVAR _FontWeight = IF(_IsProd || _IsSeg, "normal", "bold")
+\t\t\tVAR _MaxProd = MAXX(SUMMARIZE(ALLSELECTED(fact_financials), dim_segment[segment_name], dim_product[product_name]), ABS([Net Sales Delta PY]))
+\t\t\tVAR _MaxSeg = MAXX(ALLSELECTED(dim_segment[segment_name]), ABS([Net Sales Delta PY]))
+\t\t\tVAR _MaxVal = IF(_IsProd, _MaxProd, _MaxSeg)
+\t\t\tVAR _WNum = MIN(DIVIDE(ABS(_Value), _MaxVal) * 0.34, 0.34)
+\t\t\tVAR _Width = FORMAT(_WNum, "0.0%", "en-US")
+\t\t\tVAR _BarColor = IF(_Value >= 0, "#008E96", "#EF4444")
+\t\t\tVAR _X = IF(_Value >= 0, "50%", FORMAT(0.5 - _WNum, "0.0%", "en-US"))
+\t\t\tVAR _XText = IF(_Value >= 0, FORMAT(0.5 + _WNum, "0.0%", "en-US"), _X)
+\t\t\tVAR _Anchor = IF(_Value >= 0, "start", "end")
+\t\t\tVAR _DX = IF(_Value >= 0, "4", "-4")
+\t\t\tVAR _Label = IF(_Value >= 0, "+", "") & FORMAT(DIVIDE(_Value, 1000000), "#,0.0", "en-US") & "M"
+\t\t\tVAR _Rank = 100000 + IF(_IsProd, RANKX(ALLSELECTED(dim_product[product_name]), [Net Sales Delta PY], , ASC), RANKX(ALLSELECTED(dim_segment[segment_name]), [Net Sales Delta PY], , ASC))
+\t\t\tVAR _Svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 165 30' width='165' height='30'>"
+\t\t\t\t& "<!-- " & _Rank & " -->"
+\t\t\t\t& "<line x1='50%' x2='50%' y1='0%' y2='100%' stroke='#94A3B8' stroke-width='1'/>"
+\t\t\t\t& "<rect y='24%' x='" & _X & "' width='" & _Width & "' height='52%' fill='" & _BarColor & "'/>"
+\t\t\t\t& "<text text-anchor='" & _Anchor & "' x='" & _XText & "' dx='" & _DX & "' y='54%' font-weight='" & _FontWeight & "' fill='#0F172A'>" & _Label & "</text>"
+\t\t\t\t& [IBCS SVG Style]
+\t\t\t\t& "</svg>"
+\t\t\tRETURN
+\t\t\t\tIF(ISBLANK(_Value), BLANK(), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_Svg, "%", "%25"), "#", "%23"))
+\t\t```
+\t\tdataCategory: ImageUrl
+\t\tdisplayFolder: 05_IBCS_Visuals
+
+\t/// IBCS Matrix SVG column: diverging relative YoY % pinhead / lollipop chart.
+\tmeasure 'IBCS Delta PY Pct SVG' = ```
+\t\t\tVAR _IsProd = ISINSCOPE(dim_product[product_name])
+\t\t\tVAR _IsSeg = ISINSCOPE(dim_segment[segment_name])
+\t\t\tVAR _AvgSeg = AVERAGEX(ALLSELECTED(dim_segment[segment_name]), [Net Sales Delta PY %])
+\t\t\tVAR _Value = IF(_IsProd || _IsSeg, [Net Sales Delta PY %], _AvgSeg)
+\t\t\tVAR _FontWeight = IF(_IsProd || _IsSeg, "normal", "bold")
+\t\t\tVAR _MaxProd = MAXX(SUMMARIZE(ALLSELECTED(fact_financials), dim_segment[segment_name], dim_product[product_name]), ABS([Net Sales Delta PY %]))
+\t\t\tVAR _MaxSeg = MAXX(ALLSELECTED(dim_segment[segment_name]), ABS([Net Sales Delta PY %]))
+\t\t\tVAR _MaxVal = IF(_IsProd, _MaxProd, _MaxSeg)
+\t\t\tVAR _WNum = MIN(DIVIDE(ABS(_Value), _MaxVal) * 0.31, 0.31)
+\t\t\tVAR _Width = FORMAT(_WNum, "0.0%", "en-US")
+\t\t\tVAR _BarColor = IF(_Value >= 0, "#008E96", "#EF4444")
+\t\t\tVAR _X = IF(_Value >= 0, "50%", FORMAT(0.5 - _WNum, "0.0%", "en-US"))
+\t\t\tVAR _XPin = IF(_Value >= 0, FORMAT(0.5 + _WNum - 3 / 165, "0.0%", "en-US"), FORMAT(0.5 - _WNum - 3 / 165, "0.0%", "en-US"))
+\t\t\tVAR _XText = IF(_Value >= 0, FORMAT(0.5 + _WNum, "0.0%", "en-US"), _X)
+\t\t\tVAR _Anchor = IF(_Value >= 0, "start", "end")
+\t\t\tVAR _DX = IF(_Value >= 0, "6", "-6")
+\t\t\tVAR _Label = IF(_Value >= 0, "+", "") & FORMAT(_Value * 100, "0", "en-US") & "%"
+\t\t\tVAR _Rank = 100000 + IF(_IsProd, RANKX(ALLSELECTED(dim_product[product_name]), [Net Sales Delta PY %], , ASC), RANKX(ALLSELECTED(dim_segment[segment_name]), [Net Sales Delta PY %], , ASC))
+\t\t\tVAR _Svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 165 30' width='165' height='30'>"
+\t\t\t\t& "<!-- " & _Rank & " -->"
+\t\t\t\t& "<line x1='50%' x2='50%' y1='0%' y2='100%' stroke='#94A3B8' stroke-width='1'/>"
+\t\t\t\t& "<rect y='45%' x='" & _X & "' width='" & _Width & "' height='10%' fill='" & _BarColor & "'/>"
+\t\t\t\t& "<rect y='38%' x='" & _XPin & "' width='6' height='24%' fill='#0F172A'/>"
+\t\t\t\t& "<text text-anchor='" & _Anchor & "' x='" & _XText & "' dx='" & _DX & "' y='54%' font-weight='" & _FontWeight & "' fill='#0F172A'>" & _Label & "</text>"
+\t\t\t\t& [IBCS SVG Style]
+\t\t\t\t& "</svg>"
+\t\t\tRETURN
+\t\t\t\tIF(ISBLANK(_Value), BLANK(), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_Svg, "%", "%25"), "#", "%23"))
+\t\t```
+\t\tdataCategory: ImageUrl
+\t\tdisplayFolder: 05_IBCS_Visuals
+
+\t/// IBCS Monthly Column Chart SVG: outlined Prior Month (PM) vs solid Actual (AC) with green/red delta overlay & %.
+\tmeasure 'IBCS Monthly Column SVG' = ```
+\t\t\tVAR _Months = SUMMARIZE(ALLSELECTED(dim_date[year_month]), dim_date[year_month])
+\t\t\tVAR _Count = COUNTROWS(_Months)
+\t\t\tVAR _PlotW = 500
+\t\t\tVAR _PlotH = 140
+\t\t\tVAR _BaseY = 152
+\t\t\tVAR _MaxVal = MAXX(_Months, MAX([Net Sales], [Net Sales PM])) * 1.18
+\t\t\tVAR _SlotW = DIVIDE(_PlotW - 20, MAX(_Count, 1))
+\t\t\tVAR _BarW = MIN(13, _SlotW * 0.35)
+\t\t\tVAR _Bars =
+\t\t\t\tCONCATENATEX(
+\t\t\t\t\t_Months,
+\t\t\t\t\tVAR _ym = dim_date[year_month]
+\t\t\t\t\tVAR _idx = COUNTROWS(FILTER(_Months, dim_date[year_month] < _ym))
+\t\t\t\t\tVAR _ac = [Net Sales]
+\t\t\t\t\tVAR _pm = [Net Sales PM]
+\t\t\t\t\tVAR _pct = [Net Sales MoM %]
+\t\t\t\t\tVAR _x0 = 12 + _idx * _SlotW
+\t\t\t\t\tVAR _hAC = INT(DIVIDE(_ac, _MaxVal) * _PlotH)
+\t\t\t\t\tVAR _hPM = INT(DIVIDE(_pm, _MaxVal) * _PlotH)
+\t\t\t\t\tVAR _yAC = _BaseY - _hAC
+\t\t\t\t\tVAR _yPM = _BaseY - _hPM
+\t\t\t\t\tVAR _yTop = MIN(_yAC, _yPM)
+\t\t\t\t\tVAR _hDiff = MAX(ABS(_yAC - _yPM), 1)
+\t\t\t\t\tVAR _diffColor = IF(_ac >= _pm, "#008E96", "#EF4444")
+\t\t\t\t\tVAR _pctText = IF(ISBLANK(_pct), "", IF(_pct >= 0, "+", "") & FORMAT(_pct * 100, "0", "en-US") & "%")
+\t\t\t\t\tVAR _mLabel = RIGHT(_ym, 5)
+\t\t\t\t\tRETURN
+\t\t\t\t\t\t"<rect x='" & FORMAT(_x0, "0.0", "en-US") & "' y='" & _yPM & "' width='" & FORMAT(_BarW, "0.0", "en-US") & "' height='" & MAX(_hPM, 1) & "' fill='#FFFFFF' stroke='#475569' stroke-width='1'/>"
+\t\t\t\t\t\t& "<rect x='" & FORMAT(_x0 + _BarW + 1.5, "0.0", "en-US") & "' y='" & _yAC & "' width='" & FORMAT(_BarW, "0.0", "en-US") & "' height='" & MAX(_hAC, 1) & "' fill='#1E293B'/>"
+\t\t\t\t\t\t& IF(
+\t\t\t\t\t\t\tNOT ISBLANK(_pm),
+\t\t\t\t\t\t\t"<rect x='" & FORMAT(_x0 + _BarW - 1, "0.0", "en-US") & "' y='" & _yTop & "' width='4' height='" & _hDiff & "' fill='" & _diffColor & "'/>"
+\t\t\t\t\t\t\t& "<text x='" & FORMAT(_x0 + _BarW + 1, "0.0", "en-US") & "' y='" & MAX(_yTop - 5, 10) & "' text-anchor='middle' font-family='Segoe UI' font-size='7.5px' font-weight='bold' fill='" & _diffColor & "'>" & _pctText & "</text>",
+\t\t\t\t\t\t\t""
+\t\t\t\t\t\t)
+\t\t\t\t\t\t& "<text x='" & FORMAT(_x0 + _BarW, "0.0", "en-US") & "' y='165' text-anchor='middle' font-family='Segoe UI' font-size='7.5px' fill='#475569'>" & _mLabel & "</text>",
+\t\t\t\t\t"",
+\t\t\t\t\tdim_date[year_month],
+\t\t\t\t\tASC
+\t\t\t\t)
+\t\t\tVAR _Svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 510 175' width='510' height='175'>"
+\t\t\t\t& "<line x1='8' x2='502' y1='152' y2='152' stroke='#334155' stroke-width='1.2'/>"
+\t\t\t\t& _Bars
+\t\t\t\t& "<rect x='12' y='4' width='8' height='8' fill='#FFFFFF' stroke='#475569' stroke-width='1'/>"
+\t\t\t\t& "<text x='24' y='11' font-family='Segoe UI' font-size='8.5px' font-weight='bold' fill='#475569'>PM</text>"
+\t\t\t\t& "<rect x='46' y='4' width='8' height='8' fill='#1E293B'/>"
+\t\t\t\t& "<text x='58' y='11' font-family='Segoe UI' font-size='8.5px' font-weight='bold' fill='#1E293B'>AC</text>"
+\t\t\t\t& "</svg>"
+\t\t\tRETURN
+\t\t\t\tIF(_Count = 0 || ISBLANK(_MaxVal) || _MaxVal = 0, BLANK(), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_Svg, "%", "%25"), "#", "%23"))
+\t\t```
+\t\tdataCategory: ImageUrl
+\t\tdisplayFolder: 05_IBCS_Visuals
 
 \tcolumn _measure_anchor
 \t\tdataType: int64
@@ -701,61 +898,6 @@ try:
     print(json.dumps(roles_check, indent=2))
 except Exception as ex:
     print("Could not list OneLake roles:", ex)
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-import sempy.fabric as fabric
-
-ds = "19_sm_financials_governance"
-print("=== ROLES ===")
-display(fabric.get_roles(ds))
-print("=== TABLES ===")
-display(fabric.list_tables(ds))
-print("=== MEASURES ===")
-display(fabric.list_measures(ds))
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-import pandas as pd
-import sempy.fabric as fabric
-
-ds = "19_sm_financials_governance"
-dax = """
-EVALUATE
-ROW(
-    "Deals", [Deals],
-    "NetSales", [Net Sales],
-    "Profit", [Profit],
-    "GeoRows", COUNTROWS(dim_geography),
-    "SegmentRows", COUNTROWS(dim_segment)
-)
-"""
-
-rows = []
-for role_name in [None, "RLS_EMEA", "RLS_NorthAmerica", "RLS_Government_Only"]:
-    try:
-        df = fabric.evaluate_dax(ds, dax, role=role_name)
-        df.insert(0, "Role", role_name or "NO_RLS (Admin)")
-        rows.append(df)
-    except Exception as e:
-        rows.append(pd.DataFrame([{"Role": role_name or "NO_RLS", "Error": str(e)}]))
-
-result_df = pd.concat(rows, ignore_index=True)
-display(result_df)
 
 # METADATA ********************
 

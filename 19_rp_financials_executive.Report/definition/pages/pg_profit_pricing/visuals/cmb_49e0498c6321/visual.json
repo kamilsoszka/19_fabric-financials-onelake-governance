@@ -1,16 +1,17 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.17.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
   "name": "cmb_49e0498c6321",
   "position": {
     "x": 16,
     "y": 212,
     "z": 10,
-    "height": 242,
     "width": 618,
+    "height": 242,
     "tabOrder": 200
   },
   "visual": {
     "visualType": "lineClusteredColumnComboChart",
+    "drillFilterOtherVisuals": true,
     "query": {
       "queryState": {
         "Category": {
@@ -28,8 +29,8 @@
               },
               "queryRef": "dim_discount.discount_band",
               "nativeQueryRef": "discount_band",
-              "active": true,
-              "displayName": "Discount Band"
+              "displayName": "Discount Band",
+              "active": true
             }
           ]
         },
@@ -142,6 +143,26 @@
           }
         }
       ],
+      "y2Axis": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "showAxisTitle": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
       "lineStyles": [
         {
           "properties": {
@@ -182,6 +203,9 @@
           }
         },
         {
+          "selector": {
+            "metadata": "gold_measures.Profit Margin %"
+          },
           "properties": {
             "show": {
               "expr": {
@@ -190,9 +214,6 @@
                 }
               }
             }
-          },
-          "selector": {
-            "metadata": "gold_measures.Profit Margin %"
           }
         }
       ]
@@ -256,7 +277,6 @@
           }
         }
       ]
-    },
-    "drillFilterOtherVisuals": true
+    }
   }
 }

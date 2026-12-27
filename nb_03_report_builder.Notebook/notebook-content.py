@@ -34,7 +34,7 @@ import sempy.fabric as fabric
 SEMANTIC_MODEL_NAME = "19_sm_financials_governance"
 REPORT_NAME = "19_rp_financials_executive"
 REPORT_DESCRIPTION = (
-    "3-page Executive Financial Analytics Report (PBIR v2) over Direct Lake on OneLake."
+    "4-page Executive Financial Analytics Report (PBIR v2) with IBCS Variance & SVG Matrix over Direct Lake on OneLake."
 )
 
 
@@ -319,9 +319,9 @@ def make_header_banner(page_id: str, title: str, subtitle: str) -> dict:
 def make_page_navigator(page_id: str) -> dict:
     return make_visual_shell(
         name=uid("nav", f"{page_id}_nav"),
-        x=630,
+        x=560,
         y=8,
-        w=486,
+        w=556,
         h=36,
         z=100,
         tab_order=10,
@@ -823,6 +823,204 @@ def make_table(
     )
 
 
+def make_ibcs_matrix(
+    page_id: str,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    tab_order: int,
+    title: str,
+    subtitle: str,
+    row_fields: list[tuple[str, str, str]],
+    svg_measures: list[tuple[str, str]],
+    sort_measure: str,
+) -> dict:
+    rows_proj = [col_ref(ent, prop, display_name=label) for ent, prop, label in row_fields]
+    vals_proj = [meas_ref("gold_measures", m, display_name=lbl) for m, lbl in svg_measures]
+    return make_visual_shell(
+        name=uid("mtx", f"{page_id}_ibcs_matrix_{tab_order}"),
+        x=x,
+        y=y,
+        w=w,
+        h=h,
+        z=10,
+        tab_order=tab_order,
+        visual_type="pivotTable",
+        query_state={
+            "Rows": {"projections": rows_proj},
+            "Values": {"projections": vals_proj},
+        },
+        sort_def={
+            "sort": [
+                {
+                    "field": {
+                        "Measure": {
+                            "Expression": {"SourceRef": {"Entity": "gold_measures"}},
+                            "Property": sort_measure,
+                        }
+                    },
+                    "direction": "Descending",
+                }
+            ]
+        },
+        objects={
+            "grid": [
+                {
+                    "properties": {
+                        "gridHorizontal": lit("false"),
+                        "gridVertical": lit("false"),
+                        "rowPadding": lit("2L"),
+                        "imageHeight": lit("30L"),
+                        "imageWidth": lit("165L"),
+                    }
+                }
+            ],
+            "columnHeaders": [
+                {
+                    "properties": {
+                        "fontColor": solid_color("#0F172A"),
+                        "backColor": solid_color("#F8FAFC"),
+                        "fontFamily": lit("'Segoe UI Semibold'"),
+                        "fontSize": lit("8.5D"),
+                    }
+                }
+            ],
+            "values": [
+                {
+                    "properties": {
+                        "backColorPrimary": solid_color("#FFFFFF"),
+                        "backColorSecondary": solid_color("#F8FAFC"),
+                    }
+                }
+            ],
+            "subTotals": [{"properties": {"rowSubtotals": lit("true")}}],
+            "total": [{"properties": {"rowGrandTotal": lit("true")}}],
+        },
+        vc_objects=title_vc(title, subtitle),
+    )
+
+
+def make_ibcs_svg_panel(
+    page_id: str,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    tab_order: int,
+    title: str,
+    subtitle: str,
+    svg_measure: str,
+    img_w: int = 510,
+    img_h: int = 175,
+) -> dict:
+    return make_visual_shell(
+        name=uid("svg", f"{page_id}_{svg_measure}_{tab_order}"),
+        x=x,
+        y=y,
+        w=w,
+        h=h,
+        z=10,
+        tab_order=tab_order,
+        visual_type="tableEx",
+        query_state={
+            "Values": {"projections": [meas_ref("gold_measures", svg_measure, display_name=" ")]}
+        },
+        objects={
+            "grid": [
+                {
+                    "properties": {
+                        "gridHorizontal": lit("false"),
+                        "gridVertical": lit("false"),
+                        "rowPadding": lit("0L"),
+                        "imageHeight": lit(f"{img_h}L"),
+                        "imageWidth": lit(f"{img_w}L"),
+                    }
+                }
+            ],
+            "columnHeaders": [
+                {
+                    "properties": {
+                        "fontColor": solid_color("#FFFFFF"),
+                        "backColor": solid_color("#FFFFFF"),
+                        "fontSize": lit("8D"),
+                    }
+                }
+            ],
+            "values": [
+                {
+                    "properties": {
+                        "backColorPrimary": solid_color("#FFFFFF"),
+                        "backColorSecondary": solid_color("#FFFFFF"),
+                    }
+                }
+            ],
+            "total": [{"properties": {"totals": lit("false")}}],
+        },
+        vc_objects=title_vc(title, subtitle),
+    )
+
+
+def make_waterfall_chart(
+    page_id: str,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    tab_order: int,
+    title: str,
+    subtitle: str,
+    cat_entity: str,
+    cat_prop: str,
+    cat_label: str,
+    y_measure: str,
+) -> dict:
+    cat = col_ref(cat_entity, cat_prop, display_name=cat_label)
+    cat["active"] = True
+    return make_visual_shell(
+        name=uid("wtr", f"{page_id}_{cat_prop}_{tab_order}"),
+        x=x,
+        y=y,
+        w=w,
+        h=h,
+        z=10,
+        tab_order=tab_order,
+        visual_type="waterfallChart",
+        query_state={
+            "Category": {"projections": [cat]},
+            "Y": {"projections": [meas_ref("gold_measures", y_measure)]},
+        },
+        sort_def={
+            "sort": [
+                {
+                    "field": {
+                        "Column": {
+                            "Expression": {"SourceRef": {"Entity": cat_entity}},
+                            "Property": cat_prop,
+                        }
+                    },
+                    "direction": "Ascending",
+                }
+            ]
+        },
+        objects={
+            "categoryAxis": [{"properties": {"showAxisTitle": lit("false"), "fontSize": lit("7.5D")}}],
+            "valueAxis": [{"properties": {"showAxisTitle": lit("false"), "fontSize": lit("8D")}}],
+            "labels": [{"properties": {"show": lit("true"), "fontSize": lit("7.5D")}}],
+            "sentimentColors": [
+                {
+                    "properties": {
+                        "increaseFill": solid_color("#008E96"),
+                        "decreaseFill": solid_color("#EF4444"),
+                        "totalFill": solid_color("#1E293B"),
+                    }
+                }
+            ],
+        },
+        vc_objects=title_vc(title, subtitle),
+    )
+
+
 # ==============================================================================
 # 3. EXECUTIVE THEME DEFINITION
 # ==============================================================================
@@ -1016,13 +1214,13 @@ theme_json = {
                     {
                         "$id": "default",
                         "fontColor": {"solid": {"color": "#CBD5E1"}},
-                        "fontSize": 9.5,
+                        "fontSize": 9,
                         "fontFamily": "Segoe UI Semibold",
                     },
                     {
                         "$id": "selected",
                         "fontColor": {"solid": {"color": "#FFFFFF"}},
-                        "fontSize": 9.5,
+                        "fontSize": 9,
                         "fontFamily": "Segoe UI Semibold",
                     },
                 ],
@@ -1079,11 +1277,12 @@ theme_json = {
 
 
 # ==============================================================================
-# 4. 3-PAGE EXECUTIVE REPORT SPECIFICATION
+# 4. 4-PAGE EXECUTIVE REPORT SPECIFICATION
 # ==============================================================================
 p1_id = "pg_exec_overview"
 p2_id = "pg_profit_pricing"
 p3_id = "pg_markets_mix"
+p4_id = "pg_ibcs_performance"
 
 pages_spec = [
     {
@@ -1266,6 +1465,61 @@ pages_spec = [
                 ["Units Sold", "Net Sales", "Profit", "Profit Margin %"],
                 "Net Sales",
                 sort_dir="Descending",
+            ),
+        ],
+    },
+    {
+        "id": p4_id,
+        "displayName": "IBCS Performance",
+        "visuals": [
+            make_header_banner(
+                p4_id,
+                "IBCS Variance & Performance",
+                "Native SVG IBCS column variance, MoM bridge & Segment/Product YoY matrix",
+            ),
+            make_page_navigator(p4_id),
+            make_reset_button(p4_id),
+            make_dropdown_slicer(p4_id, 16, 58, 240, 58, 30, "dim_date", "year", "Year", "sync_year"),
+            make_dropdown_slicer(p4_id, 268, 58, 240, 58, 31, "dim_date", "month_short", "Month", None),
+            make_dropdown_slicer(p4_id, 520, 58, 240, 58, 32, "dim_geography", "region", "Region", "sync_region"),
+            make_dropdown_slicer(p4_id, 772, 58, 240, 58, 33, "dim_geography", "country_name", "Country", "sync_country"),
+            make_dropdown_slicer(p4_id, 1024, 58, 240, 58, 34, "dim_segment", "segment_name", "Segment", "sync_segment"),
+            make_kpi_strip(
+                p4_id,
+                ["Net Sales", "Net Sales PM", "Net Sales MoM Delta", "Net Sales MoM %", "Profit Margin %"],
+            ),
+            make_ibcs_svg_panel(
+                p4_id,
+                16, 212, 536, 242, 200,
+                "IBCS Monthly Column Variance (AC vs PM)",
+                "Outlined bar = Prior Month (PM) | Dark bar = Actual (AC) | Delta %",
+                "IBCS Monthly Column SVG",
+                img_w=510,
+                img_h=175,
+            ),
+            make_waterfall_chart(
+                p4_id,
+                16, 460, 536, 252, 201,
+                "Monthly Net Sales MoM Variance Bridge",
+                "Sequential month-over-month gains and contractions",
+                "dim_date", "year_month", "Month",
+                "Net Sales MoM Delta",
+            ),
+            make_ibcs_matrix(
+                p4_id,
+                564, 212, 700, 500, 300,
+                "Segment & Product IBCS Matrix (AC vs PY Comparable)",
+                "Native Matrix + DAX SVG: AC vs PY (Sep–Dec YoY), Delta & Pinhead Delta %",
+                [
+                    ("dim_segment", "segment_name", "Segment / Product"),
+                    ("dim_product", "product_name", "Product"),
+                ],
+                [
+                    ("IBCS AC vs PY SVG", "AC, PY"),
+                    ("IBCS Delta PY SVG", "ΔPY"),
+                    ("IBCS Delta PY Pct SVG", "ΔPY%"),
+                ],
+                sort_measure="Net Sales AC Comparable",
             ),
         ],
     },

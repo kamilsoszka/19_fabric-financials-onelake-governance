@@ -3,7 +3,8 @@
   "pageOrder": [
     "pg_exec_overview",
     "pg_profit_pricing",
-    "pg_markets_mix"
+    "pg_markets_mix",
+    "pg_ibcs_performance"
   ],
   "activePageName": "pg_exec_overview"
 }
