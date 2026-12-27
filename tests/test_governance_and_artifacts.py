@@ -55,6 +55,14 @@ def test_semantic_model_tmdl_governance() -> None:
     for role_name in ("RLS_EMEA", "RLS_NorthAmerica", "RLS_Government_Only"):
         assert role_name in tmdl_text, f"Missing RLS role in TMDL: {role_name}"
 
+    for measure_name in (
+        "IBCS AC vs PY SVG",
+        "IBCS Delta PY SVG",
+        "IBCS Delta PY Pct SVG",
+        "IBCS Monthly Column SVG",
+    ):
+        assert measure_name in tmdl_text, f"Missing IBCS measure: {measure_name}"
+
 
 def test_pbir_report_structure() -> None:
     report_def = ROOT / "19_rp_financials_executive.Report" / "definition"
@@ -64,7 +72,10 @@ def test_pbir_report_structure() -> None:
     assert isinstance(report_json, dict)
 
     pages = list((report_def / "pages").rglob("page.json"))
-    assert len(pages) == 3, f"Expected 3 PBIR pages, found {len(pages)}"
+    assert len(pages) == 4, f"Expected 4 PBIR pages, found {len(pages)}"
+
+    ibcs_page = report_def / "pages" / "pg_ibcs_performance" / "page.json"
+    assert ibcs_page.is_file(), "Missing IBCS Performance PBIR page"
 
 
 def test_notebooks_have_source_content() -> None:
