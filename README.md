@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/kamilsoszka/19_fabric-financials-onelake-governance/actions/workflows/ci.yml/badge.svg)](https://github.com/kamilsoszka/19_fabric-financials-onelake-governance/actions/workflows/ci.yml)
 
-End-to-end **Microsoft Fabric** financial analytics & data governance solution featuring a schema-enabled Medallion Lakehouse, automated Data Quality assertions, **defense-in-depth security** (**OneLake Security RLS/CLS** + **SQL Analytics Endpoint User's Identity** + **Direct Lake Semantic Model RLS**), a **PBIR v2** executive report, and **GitHub Actions CI (`Ruff` + `Pytest`)**.
+End-to-end **Microsoft Fabric** financial analytics & data governance solution featuring a schema-enabled Medallion Lakehouse, automated Data Quality assertions, **defense-in-depth security** (**OneLake Security RLS/CLS** + **SQL Analytics Endpoint User's Identity** + **Direct Lake Semantic Model RLS**), a **PBIR v2** executive report with **native IBCS SVG visuals**, and **GitHub Actions CI (`Ruff` + `Pytest`)**.
 
 ---
 
@@ -16,8 +16,8 @@ flowchart LR
     SLV --> GLD[(gold Star Schema<br/>fact + 5 dims + dq_run_log)]
     GLD --> OLS[OneLake Security<br/>EMEARegionalReader RLS<br/>CommercialNoCostReader CLS]
     OLS --> SQL[SQL Analytics Endpoint<br/>User's Identity Mode<br/>ols_* synced roles]
-    OLS --> SM[19_sm_financials_governance<br/>Direct Lake on OneLake<br/>19 DAX Measures + 3 RLS Roles]
-    SM --> RPT[19_rp_financials_executive<br/>PBIR v2 - 3 Pages]
+    OLS --> SM[19_sm_financials_governance<br/>Direct Lake on OneLake<br/>28 DAX Measures + 3 RLS Roles]
+    SM --> RPT[19_rp_financials_executive<br/>PBIR v2 - 4 Pages + IBCS SVG]
 ```
 
 ### Task Flow & Promoted Artifacts
@@ -58,7 +58,7 @@ Built in `nb_01_lakehouse_medallion_dq` with **Lakehouse Schemas** enabled and *
 
 ### 2. Semantic Model Governance (`19_sm_financials_governance`)
 - Mode: **Direct Lake on OneLake** (`Promoted`).
-- Governance flags: `discourageImplicitMeasures` enabled, surrogate keys and base fact columns hidden, **19 DAX measures** centralized in `gold_measures` across 4 display folders (`01_Core Financials`, `02_Unit Economics`, `03_Discount & Loss Risk`, `04_Time Intelligence`).
+- Governance flags: `discourageImplicitMeasures` enabled, surrogate keys and base fact columns hidden, **28 DAX measures** centralized in `gold_measures` across 5 display folders (`01_Core_Financials`, `02_Unit_Economics`, `03_Discount_&_Loss_Risk`, `04_Time_Intelligence`, and `05_IBCS_Visuals` featuring native **IBCS SVG** `ImageUrl` measures).
 - Programmatic RLS verification via `sempy.fabric.evaluate_dax(..., role=...)`:
 
 | Role | Deals | Net Sales | Profit | Visible Geographies | Visible Segments |
@@ -87,6 +87,14 @@ Built programmatically via `nb_03_report_builder` using **PBIR v2** (`Promoted`)
 ### Page 3 — Markets & Unit Economics
 ![Markets & Unit Economics](docs/images/08_report_markets_unit_economics.png)
 
+### Page 4 — IBCS Performance
+Built with **100% native Power BI visuals + DAX SVG (`ImageUrl`)** (no AppSource custom visuals):
+- **IBCS Monthly Column Variance (`AC vs PM`)**: custom SVG column chart comparing Actuals against Prior Month with green/red variance overlays.
+- **Monthly Net Sales MoM Variance Bridge**: native `waterfallChart` tracking sequential month-over-month gains and contractions.
+- **Segment & Product IBCS Matrix (`AC vs PY Comparable`)**: native `pivotTable` rendering overlaid `AC`/`PY` bars with average benchmark line, diverging `ΔPY` bars, and pinhead `ΔPY%` lollipops (with rank-comment sorting).
+
+![IBCS Performance](docs/images/09_report_ibcs_performance.png)
+
 ---
 
 ## Repository Structure & CI
@@ -99,7 +107,7 @@ Built programmatically via `nb_03_report_builder` using **PBIR v2** (`Promoted`)
 ├── tests/test_governance_and_artifacts.py     # Automated structure, TMDL, PBIR & policy tests
 ├── lh_financials.Lakehouse/                   # Fabric Lakehouse definition
 ├── 19_sm_financials_governance.SemanticModel/ # Direct Lake TMDL model & RLS roles
-├── 19_rp_financials_executive.Report/         # PBIR v2 3-page report definition
+├── 19_rp_financials_executive.Report/         # PBIR v2 4-page report definition (incl. IBCS SVG)
 ├── nb_01_lakehouse_medallion_dq.Notebook/     # Bronze -> Silver -> Gold + 12 DQ checks
 ├── nb_02_semantic_model_and_security.Notebook/ # Model provisioning & RLS DAX verification
 └── nb_03_report_builder.Notebook/             # Automated PBIR v2 report builder
@@ -107,7 +115,7 @@ Built programmatically via `nb_03_report_builder` using **PBIR v2** (`Promoted`)
 
 Every push to `main` triggers **GitHub Actions CI**:
 - `ruff check tests` & `ruff format --check tests`
-- `pytest -v` (validating Fabric items, OneLake security JSON policy, TMDL `discourageImplicitMeasures` + 3 RLS roles, PBIR 3-page structure, and notebook sources).
+- `pytest -v` (validating Fabric items, OneLake security JSON policy, TMDL `discourageImplicitMeasures` + 3 RLS roles + IBCS SVG measures, PBIR 4-page structure, and notebook sources).
 
 ---
 
